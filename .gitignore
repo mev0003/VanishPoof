@@ -1,0 +1,19 @@
+# Generated Xcode project (use `xcodegen generate` from project.yml)
+*.xcodeproj/
+*.xcworkspace/
+
+# Build outputs
+build/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+Frameworks/DVTBridge.xcframework/
+dvtbridge/target/
+
+# User & macOS metadata
+xcuserdata/
+.DS_Store
+
+# Never commit device pairing records
+*pair_record*.plist

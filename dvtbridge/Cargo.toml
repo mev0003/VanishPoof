@@ -1,0 +1,19 @@
+[package]
+name = "dvtbridge"
+version = "0.1.0"
+edition = "2021"
+description = "Static C-ABI bridge exposing iOS 17.4+ DVT LocationSimulation via the idevice crate over a local loopback tunnel (e.g. LocalDevVPN)."
+
+[lib]
+name = "dvtbridge"
+crate-type = ["staticlib"]
+
+[dependencies]
+idevice = { version = "0.1", features = ["rsd", "dvt", "location_simulation", "core_device_proxy", "tunnel_tcp_stack"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net", "macros"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

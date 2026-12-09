@@ -1,0 +1,92 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode version
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install Rust toolchain (aarch64-apple-ios)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: dvtbridge
+
+      - name: Build dvtbridge static library for iOS
+        working-directory: dvtbridge
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "17.4"
+        run: |
+          cargo build --release --target aarch64-apple-ios
+          ls -lh target/aarch64-apple-ios/release/libdvtbridge.a
+
+      - name: Package DVTBridge.xcframework
+        run: |
+          rm -rf Frameworks/DVTBridge.xcframework
+          mkdir -p Frameworks
+          xcodebuild -create-xcframework \
+            -library dvtbridge/target/aarch64-apple-ios/release/libdvtbridge.a \
+            -headers dvtbridge/include \
+            -output Frameworks/DVTBridge.xcframework
+          ls -la Frameworks/DVTBridge.xcframework
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild \
+            -project LocationSpoofer.xcodeproj \
+            -scheme LocationSpoofer \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/LocationSpoofer.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Error: Built .app not found at $APP_PATH"
+            exit 1
+          fi
+
+          rm -rf build/Payload build/LocationSpoofer-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+
+          (cd build && zip -qr LocationSpoofer-unsigned.ipa Payload)
+          ls -lh build/LocationSpoofer-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocationSpoofer-unsigned-ipa
+          path: build/LocationSpoofer-unsigned.ipa
+          retention-days: 14

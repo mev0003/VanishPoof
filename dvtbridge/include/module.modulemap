@@ -1,0 +1,4 @@
+module DVTBridge {
+    header "dvtbridge.h"
+    export *
+}
