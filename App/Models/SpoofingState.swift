@@ -45,9 +45,9 @@ public final class SpoofingState {
     private let config: LocationConfiguration
     private let dvtClient: DVTClientProtocol
     private let sourceTag = "AppState"
-    private var keepaliveTask: Task<Void, Never>?
-    private var routeTask: Task<Void, Never>?
-    private var killswitchTask: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var keepaliveTask: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var routeTask: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var killswitchTask: Task<Void, Never>?
 
     public init(
         config: LocationConfiguration = .shared,

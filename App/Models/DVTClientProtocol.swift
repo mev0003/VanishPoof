@@ -117,7 +117,7 @@ import DVTBridge
 
 /// Native adapter calling the Rust `dvtbridge` static library (`DVTBridge.xcframework`)
 /// backed by the `idevice` crate.
-public final class NativeDVTBridgeClient: DVTClientProtocol {
+public final class NativeDVTBridgeClient: DVTClientProtocol, @unchecked Sendable {
     private let bridgeQueue = DispatchQueue(label: "dev.local.locationspoofer.dvtbridge", qos: .userInitiated)
     private let stateLock = NSLock()
     private var _isConnected: Bool = false
