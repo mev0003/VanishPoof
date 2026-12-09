@@ -131,12 +131,27 @@ async fn run_session_task(
         label: CLIENT_LABEL.to_string(),
     };
 
+    // 0. Quick raw TCP reachability probe to lockdownd (port 62078) so exact OS errors are surfaced.
+    let tcp_probe_status = match tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::net::TcpStream::connect((loopback_ip, 62078)),
+    )
+    .await
+    {
+        Ok(Ok(stream)) => {
+            drop(stream);
+            format!("TCP {loopback_ip}:62078 ok")
+        }
+        Ok(Err(e)) => format!("TCP {loopback_ip}:62078 failed: {e:?}"),
+        Err(_) => format!("TCP {loopback_ip}:62078 timed out after 5s"),
+    };
+
     // 1. Connect to CoreDeviceProxy over the external local loopback tunnel (e.g. LocalDevVPN).
     let proxy = match CoreDeviceProxy::connect(&provider).await {
         Ok(p) => p,
         Err(e) => {
             let _ = ready_tx.send(Err(format!(
-                "CoreDeviceProxy connect to {loopback_ip} failed (ensure LocalDevVPN is active): {e}"
+                "CoreDeviceProxy connect to {loopback_ip} failed [{tcp_probe_status}]: {e:?}"
             )));
             return;
         }
