@@ -10,7 +10,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 idevice = { version = "0.1", features = ["tcp", "rsd", "dvt", "location_simulation", "core_device_proxy", "tunnel_tcp_stack"] }
-tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net", "macros"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "net", "macros"] }
 
 [profile.release]
 opt-level = "s"

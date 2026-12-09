@@ -297,13 +297,38 @@ pub unsafe extern "C" fn dvt_bridge_connect(
     let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
     let (ready_tx, ready_rx) = oneshot::channel();
 
-    rt.spawn(run_session_task(
-        pairing_path,
-        loopback_ip,
-        rsd_port,
-        ready_tx,
-        cmd_rx,
-    ));
+    if let Err(e) = std::thread::Builder::new()
+        .name("dvtbridge-session".to_string())
+        .spawn(move || {
+            let session_rt = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(rt) => rt,
+                Err(err) => {
+                    let _ = ready_tx.send(Err(format!(
+                        "Failed to initialize session Tokio runtime: {err}"
+                    )));
+                    return;
+                }
+            };
+
+            session_rt.block_on(run_session_task(
+                pairing_path,
+                loopback_ip,
+                rsd_port,
+                ready_tx,
+                cmd_rx,
+            ));
+        })
+    {
+        write_error(
+            err_buf,
+            err_buf_len,
+            &format!("Failed to spawn DVT session thread: {e}"),
+        );
+        return -1;
+    }
 
     let connect_result = rt.block_on(async {
         match tokio::time::timeout(CONNECT_TIMEOUT, ready_rx).await {
