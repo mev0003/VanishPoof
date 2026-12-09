@@ -126,6 +126,7 @@ async fn run_session_task(
 
     let provider = TcpProvider {
         addr: loopback_ip,
+        scope_id: Default::default(),
         pairing_file,
         label: CLIENT_LABEL.to_string(),
     };
