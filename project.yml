@@ -35,6 +35,9 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        NSBonjourServices:
+          - _apple-mobdev2._tcp
+        NSLocalNetworkUsageDescription: "LocationSpoofer connects to LocalDevVPN on 10.7.0.1 to simulate GPS coordinates."
         NSLocationWhenInUseUsageDescription: "Used to center the map on your current location when picking coordinates."
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

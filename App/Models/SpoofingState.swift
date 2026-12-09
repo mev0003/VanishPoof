@@ -105,6 +105,7 @@ public final class SpoofingState {
         }
 
         status = .connecting
+        LocalNetworkPermissionProbe.shared.trigger(loopbackHost: DVTLocationService.defaultLoopbackAddress)
         DiagLog.shared.info("Connecting to DVT bridge for \(coordinate.formatted)", source: sourceTag)
 
         do {

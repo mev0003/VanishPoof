@@ -20,6 +20,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_apple-mobdev2._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>LocationSpoofer connects to LocalDevVPN on 10.7.0.1 to simulate GPS coordinates.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Used to center the map on your current location when picking coordinates.</string>
 	<key>UIApplicationSceneManifest</key>

@@ -10,6 +10,9 @@ struct LocationSpooferApp: App {
             ContentView()
                 .environment(spoofingState)
                 .environment(pairingManager)
+                .onAppear {
+                    LocalNetworkPermissionProbe.shared.trigger()
+                }
         }
     }
 }
