@@ -4,6 +4,7 @@ use std::os::raw::c_char;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
+use idevice::heartbeat::HeartbeatClient;
 use idevice::pairing_file::PairingFile;
 use idevice::provider::TcpProvider;
 use idevice::rsd::RsdHandshake;
@@ -35,6 +36,14 @@ enum BridgeCommand {
 
 struct SessionHandle {
     cmd_tx: mpsc::UnboundedSender<BridgeCommand>,
+}
+
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -145,6 +154,30 @@ async fn run_session_task(
         Ok(Err(e)) => format!("TCP {loopback_ip}:62078 failed: {e:?}"),
         Err(_) => format!("TCP {loopback_ip}:62078 timed out after 5s"),
     };
+
+    // 0b. Establish a Heartbeat (Marco/Polo) session so iOS keeps the network/tunnel services alive.
+    let mut heartbeat = match HeartbeatClient::connect(&provider).await {
+        Ok(hb) => hb,
+        Err(e) => {
+            let _ = ready_tx.send(Err(format!(
+                "Heartbeat connect to {loopback_ip} failed [{tcp_probe_status}]: {e:?}"
+            )));
+            return;
+        }
+    };
+
+    let _heartbeat_guard = AbortOnDrop(tokio::spawn(async move {
+        loop {
+            match heartbeat.get_marco(60).await {
+                Ok(_) => {
+                    if heartbeat.send_polo().await.is_err() {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    }));
 
     // 1. Connect to CoreDeviceProxy over the external local loopback tunnel (e.g. LocalDevVPN).
     let proxy = match CoreDeviceProxy::connect(&provider).await {
