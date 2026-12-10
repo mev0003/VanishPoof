@@ -11,7 +11,7 @@ struct LocationSpooferApp: App {
                 .environment(spoofingState)
                 .environment(pairingManager)
                 .onAppear {
-                    LocalNetworkPermissionProbe.shared.trigger()
+                    LocalNetworkPermissionProbe.shared.trigger(loopbackHost: spoofingState.loopbackDeviceIP)
                 }
         }
     }

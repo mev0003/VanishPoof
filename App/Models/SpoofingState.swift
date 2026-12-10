@@ -35,6 +35,7 @@ public final class SpoofingState {
     public var routeLoopEnabled: Bool = false
     public var killswitchDuration: KillswitchDuration = .disabled
     public var killswitchExpiresAt: Date?
+    public var loopbackDeviceIP: String = DVTLocationService.defaultLoopbackAddress
 
     // Route playback state
     public private(set) var isRouteRunning: Bool = false
@@ -73,6 +74,12 @@ public final class SpoofingState {
         routeLoopEnabled = config.routeLoopEnabled
         killswitchDuration = config.killswitchDuration
         killswitchExpiresAt = config.killswitchExpiresAt
+        loopbackDeviceIP = config.loopbackDeviceIP
+    }
+
+    public func updateLoopbackDeviceIP(_ ip: String) {
+        loopbackDeviceIP = ip
+        config.loopbackDeviceIP = ip
     }
 
     // MARK: - Direct DVT Simulation Lifecycle
@@ -104,14 +111,17 @@ public final class SpoofingState {
             return
         }
 
+        let trimmedIP = loopbackDeviceIP.trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetIP = trimmedIP.isEmpty ? DVTLocationService.defaultLoopbackAddress : trimmedIP
+
         status = .connecting
-        LocalNetworkPermissionProbe.shared.trigger(loopbackHost: DVTLocationService.defaultLoopbackAddress)
-        DiagLog.shared.info("Connecting to DVT bridge for \(coordinate.formatted)", source: sourceTag)
+        LocalNetworkPermissionProbe.shared.trigger(loopbackHost: targetIP)
+        DiagLog.shared.info("Connecting to DVT bridge at \(targetIP) for \(coordinate.formatted)", source: sourceTag)
 
         do {
             try await dvtClient.connect(
                 pairingRecordURL: pairingURL,
-                loopbackAddress: DVTLocationService.defaultLoopbackAddress,
+                loopbackAddress: targetIP,
                 rsdPort: DVTLocationService.defaultRSDPort
             )
 

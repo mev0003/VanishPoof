@@ -16,6 +16,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 pairingSection
+                tunnelSection
                 safetySection
                 diagnosticsSection
             }
@@ -116,6 +117,40 @@ struct SettingsView: View {
             return "UDID: \(summary.udid) • \(summary.fileSizeBytes) bytes"
         case .invalid(let reason):
             return reason
+        }
+    }
+
+    // MARK: - Loopback Tunnel Section
+
+    private var tunnelSection: some View {
+        Section {
+            HStack {
+                Text("Loopback Device IP")
+                Spacer()
+                TextField(
+                    DVTLocationService.defaultLoopbackAddress,
+                    text: Binding(
+                        get: { state.loopbackDeviceIP },
+                        set: { state.updateLoopbackDeviceIP($0) }
+                    )
+                )
+                .multilineTextAlignment(.trailing)
+                .keyboardType(.numbersAndPunctuation)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .monospacedDigit()
+            }
+
+            if state.loopbackDeviceIP.trimmingCharacters(in: .whitespacesAndNewlines) != DVTLocationService.defaultLoopbackAddress {
+                Button("Reset to Default (\(DVTLocationService.defaultLoopbackAddress))") {
+                    state.updateLoopbackDeviceIP(DVTLocationService.defaultLoopbackAddress)
+                }
+                .font(.caption)
+            }
+        } header: {
+            Text("Loopback Tunnel")
+        } footer: {
+            Text("IP address exposed by LocalDevVPN or StosVPN (defaults to \(DVTLocationService.defaultLoopbackAddress)). Leave blank to use the default.")
         }
     }
 

@@ -160,6 +160,7 @@ public final class LocationConfiguration {
         static let killswitchDuration = "loc.killswitchDuration"
         static let killswitchExpiresAt = "loc.killswitchExpiresAt"
         static let keepaliveIntervalSeconds = "loc.keepaliveIntervalSeconds"
+        static let loopbackDeviceIP = "loc.loopbackDeviceIP"
     }
 
     private let defaults: UserDefaults
@@ -237,6 +238,22 @@ public final class LocationConfiguration {
         }
         set {
             defaults.set(max(1.0, newValue), forKey: Keys.keepaliveIntervalSeconds)
+        }
+    }
+
+    public var loopbackDeviceIP: String {
+        get {
+            let raw = defaults.string(forKey: Keys.loopbackDeviceIP)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return raw.isEmpty ? DVTLocationService.defaultLoopbackAddress : raw
+        }
+        set {
+            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                defaults.removeObject(forKey: Keys.loopbackDeviceIP)
+            } else {
+                defaults.set(trimmed, forKey: Keys.loopbackDeviceIP)
+            }
         }
     }
 
