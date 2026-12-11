@@ -5,6 +5,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use idevice::heartbeat::HeartbeatClient;
+use idevice::lockdown::LockdownClient;
 use idevice::pairing_file::PairingFile;
 use idevice::provider::TcpProvider;
 use idevice::rsd::RsdHandshake;
@@ -155,16 +156,50 @@ async fn run_session_task(
         Err(_) => format!("TCP {loopback_ip}:62078 timed out after 5s"),
     };
 
-    // 0b. Establish a Heartbeat (Marco/Polo) session so iOS keeps the network/tunnel services alive.
-    let mut heartbeat = match HeartbeatClient::connect(&provider).await {
-        Ok(hb) => hb,
+    // Stage 1: Connect to lockdownd over the external loopback tunnel.
+    let mut lockdown = match LockdownClient::connect(&provider).await {
+        Ok(lc) => lc,
         Err(e) => {
             let _ = ready_tx.send(Err(format!(
-                "Heartbeat connect to {loopback_ip} failed [{tcp_probe_status}]: {e:?}"
+                "[Stage 1: LockdownClient::connect] failed on {loopback_ip} [{tcp_probe_status}]: {e:?}"
             )));
             return;
         }
     };
+
+    // Stage 2: Authenticate lockdown session with pair_record.plist (TLS handshake).
+    if let Err(e) = lockdown.start_session(&provider.pairing_file).await {
+        let _ = ready_tx.send(Err(format!(
+            "[Stage 2: lockdown.start_session] failed on {loopback_ip} [{tcp_probe_status}]: {e:?}"
+        )));
+        return;
+    }
+    drop(lockdown);
+
+    // Stage 3: Establish a Heartbeat (Marco/Polo) session and complete one exchange before proceeding.
+    let mut heartbeat = match HeartbeatClient::connect(&provider).await {
+        Ok(hb) => hb,
+        Err(e) => {
+            let _ = ready_tx.send(Err(format!(
+                "[Stage 3: HeartbeatClient::connect] failed on {loopback_ip} [{tcp_probe_status}]: {e:?}"
+            )));
+            return;
+        }
+    };
+
+    if let Err(e) = heartbeat.get_marco(5).await {
+        let _ = ready_tx.send(Err(format!(
+            "[Stage 3: HeartbeatClient::get_marco(5)] failed on {loopback_ip} [{tcp_probe_status}]: {e:?}"
+        )));
+        return;
+    }
+
+    if let Err(e) = heartbeat.send_polo().await {
+        let _ = ready_tx.send(Err(format!(
+            "[Stage 3: HeartbeatClient::send_polo] failed on {loopback_ip} [{tcp_probe_status}]: {e:?}"
+        )));
+        return;
+    }
 
     let _heartbeat_guard = AbortOnDrop(tokio::spawn(async move {
         loop {
@@ -179,12 +214,12 @@ async fn run_session_task(
         }
     }));
 
-    // 1. Connect to CoreDeviceProxy over the external local loopback tunnel (e.g. LocalDevVPN).
+    // Stage 4: Connect to CoreDeviceProxy over the external local loopback tunnel (e.g. LocalDevVPN).
     let proxy = match CoreDeviceProxy::connect(&provider).await {
         Ok(p) => p,
         Err(e) => {
             let _ = ready_tx.send(Err(format!(
-                "CoreDeviceProxy connect to {loopback_ip} failed [{tcp_probe_status}]: {e:?}"
+                "[Stage 4: CoreDeviceProxy::connect] failed on {loopback_ip} [{tcp_probe_status}]: {e:?}"
             )));
             return;
         }
@@ -197,60 +232,66 @@ async fn run_session_task(
         fallback_rsd_port
     };
 
-    // 2. Spin up the userspace software TCP/IP stack over the CoreDeviceProxy tunnel.
+    // Stage 5: Spin up the userspace software TCP/IP stack over the CoreDeviceProxy tunnel.
     let adapter = match proxy.create_software_tunnel() {
         Ok(a) => a,
         Err(e) => {
-            let _ = ready_tx.send(Err(format!("Failed to create software tunnel: {e}")));
+            let _ = ready_tx.send(Err(format!(
+                "[Stage 5: create_software_tunnel] failed: {e:?}"
+            )));
             return;
         }
     };
     let mut adapter = adapter.to_async_handle();
 
-    // 3. Perform the Remote Service Discovery (RSD) handshake.
+    // Stage 6: Connect to RSD over the software tunnel.
     let rsd_stream = match adapter.connect(effective_rsd_port).await {
         Ok(s) => s,
         Err(e) => {
             let _ = ready_tx.send(Err(format!(
-                "RSD connect on port {effective_rsd_port} failed: {e}"
+                "[Stage 6: RSD connect] port {effective_rsd_port} failed: {e:?}"
             )));
             return;
         }
     };
 
+    // Stage 7: Perform the Remote Service Discovery (RSD) handshake.
     let mut handshake = match RsdHandshake::new(rsd_stream).await {
         Ok(h) => h,
         Err(e) => {
-            let _ = ready_tx.send(Err(format!("RSD handshake failed: {e}")));
+            let _ = ready_tx.send(Err(format!(
+                "[Stage 7: RsdHandshake::new] failed: {e:?}"
+            )));
             return;
         }
     };
 
-    // 4. Open DVT RemoteServerClient over RSD and read the initial server capability frame.
+    // Stage 8: Open DVT RemoteServerClient over RSD.
     let mut remote_server = match RemoteServerClient::connect_rsd(&mut adapter, &mut handshake).await
     {
         Ok(rs) => rs,
         Err(e) => {
             let _ = ready_tx.send(Err(format!(
-                "DVT RemoteServerClient RSD connect failed: {e}"
+                "[Stage 8: RemoteServerClient::connect_rsd] failed: {e:?}"
             )));
             return;
         }
     };
 
+    // Stage 9: Read the initial server capability frame.
     if let Err(e) = remote_server.read_message(0).await {
         let _ = ready_tx.send(Err(format!(
-            "DVT RemoteServerClient initial handshake read failed: {e}"
+            "[Stage 9: RemoteServerClient::read_message(0)] failed: {e:?}"
         )));
         return;
     }
 
-    // 5. Open the LocationSimulation DVT channel.
+    // Stage 10: Open the LocationSimulation DVT channel.
     let mut location_client = match LocationSimulationClient::new(&mut remote_server).await {
         Ok(client) => client,
         Err(e) => {
             let _ = ready_tx.send(Err(format!(
-                "LocationSimulationClient channel open failed: {e}"
+                "[Stage 10: LocationSimulationClient::new] failed: {e:?}"
             )));
             return;
         }
