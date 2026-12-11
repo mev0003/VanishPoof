@@ -24,6 +24,9 @@ targets:
         excludes:
           - "**/*.plist"
           - "**/*.entitlements"
+          - "Resources/Assets.xcassets"
+      - path: App/Resources/Assets.xcassets
+        buildPhase: resources
     info:
       path: App/Info.plist
       properties:
@@ -38,7 +41,10 @@ targets:
         NSBonjourServices:
           - _apple-mobdev2._tcp
         NSLocalNetworkUsageDescription: "LocationSpoofer connects to LocalDevVPN on 10.7.0.1 to simulate GPS coordinates."
-        NSLocationWhenInUseUsageDescription: "Used to center the map on your current location when picking coordinates."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Used to keep the simulated GPS session active in the background when you switch to other apps."
+        NSLocationWhenInUseUsageDescription: "Used to center the map on your current location and keep simulated GPS sessions active."
+        UIBackgroundModes:
+          - location
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
     settings:

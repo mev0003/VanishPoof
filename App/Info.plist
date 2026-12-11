@@ -26,13 +26,19 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>LocationSpoofer connects to LocalDevVPN on 10.7.0.1 to simulate GPS coordinates.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Used to keep the simulated GPS session active in the background when you switch to other apps.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Used to center the map on your current location when picking coordinates.</string>
+	<string>Used to center the map on your current location and keep simulated GPS sessions active.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

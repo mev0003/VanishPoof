@@ -131,11 +131,13 @@ public final class SpoofingState {
             )
 
             status = .active
+            BackgroundKeepAlive.shared.start()
             startKeepaliveLoop()
             DiagLog.shared.info("Location simulation active at \(coordinate.formatted).", source: sourceTag)
         } catch {
             DiagLog.shared.error("DVT startup failed: \(error.localizedDescription)", source: sourceTag)
             stopKeepaliveLoop()
+            BackgroundKeepAlive.shared.stop()
             await dvtClient.disconnect()
             status = .error(error.localizedDescription)
         }
@@ -144,6 +146,7 @@ public final class SpoofingState {
     public func resetToRealGPS() async {
         stopRoute()
         stopKeepaliveLoop()
+        BackgroundKeepAlive.shared.stop()
         config.clearKillswitchExpiration()
         killswitchExpiresAt = nil
         killswitchTask?.cancel()
@@ -226,6 +229,7 @@ public final class SpoofingState {
             DiagLog.shared.error("Live location update failed: \(error.localizedDescription)", source: sourceTag)
             status = .error(error.localizedDescription)
             stopKeepaliveLoop()
+            BackgroundKeepAlive.shared.stop()
             await dvtClient.disconnect()
         }
     }
